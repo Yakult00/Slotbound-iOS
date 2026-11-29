@@ -1,0 +1,95 @@
+SlotBound iOS 移植版 —— 分项授权说明
+=====================================
+
+本仓库包含三类内容，授权范围各不相同。往下读之前请先看清自己用的是哪一类。
+
+
+一、移植层代码（本项目的原创部分）
+----------------------------------
+
+适用范围（以下称"移植层"）：
+
+  main.lua                  iOS 垫片（ffi 替身、jit 兜底、手势层、存档面板桥）
+  trainer_backend.lua       修改器面板后端（纯 Lua）
+  src/ui/upgrade.lua        手势层补丁（捏合缩放 / 拖动平移）
+  src/release_integrity.lua 完整性校验替身（noop）
+  assistant/dylib/SlotboundTrainer.mm  原生面板（Objective-C++）
+  assistant/dylib/sb_trainer_v2.lua    后端副本（由 tools/sync_backend.py 生成）
+  assistant/dylib/trainer_lua.h        后端内嵌头（同上）
+  tools/                    verify_integrity.py / sync_backend.py /
+                            native_save_dialog.py / changelog_notes.py
+  .github/workflows/        构建流水线
+
+以上内容采用 MIT 许可证：
+
+  Copyright (c) 2026 Yakult00
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+
+二、游戏本体（不属于本项目授权范围）
+------------------------------------
+
+  src/**             游戏代码、美术、音频、数据、语言包
+  real_main.luac     游戏原 main.lua（LuaJIT 字节码）
+  conf.lua
+  icon.png
+  @bootstrap
+  release.flag
+
+游戏《SlotBound》的著作权归原作者 Optima Arch 所有。
+本项目对上述文件不作任何授权声明，仅因移植构建需要而原样收录。
+它们的分发、修改、商用权利仍归原作者；如需商业使用，请自行向原作者取得授权。
+
+本仓库不包含 Windows 启动器、Steam DLL、官方修改器等 PC 专属文件。
+
+
+三、第三方依赖
+--------------
+
+  1. LÖVE 11.5                     zlib 许可
+     （内含 SDL2、OpenAL、FreeType 等，完整清单见 licenses/zlib-LOVE.txt）
+
+  2. Dobby（内联 hook 库）         Apache-2.0
+     assistant/dylib/dobby/        licenses/Apache-2.0-Dobby.txt
+
+  3. Ark Pixel Font                SIL OFL 1.1
+     src/data/font/*.ttf           licenses/OFL-1.1-ArkPixelFont.txt
+
+  4. Fusion Pixel Font             SIL OFL 1.1
+     src/data/font/Chinese/        licenses/OFL-1.1-FusionPixelFont.txt
+
+  5. Galmuri Font                  SIL OFL 1.1
+     src/data/font/Galmuri*        licenses/OFL-1.1-Galmuri.txt
+
+字体 3–5 按 OFL 1.1 要求保留原始字体名、不单独出售，许可证全文随仓库提供。
+以 IPA 形式分发时，上述许可证文件位于 Payload/SlotBound.app/licenses/。
+
+
+----------------------------------------------------------------------
+补充说明
+----------------------------------------------------------------------
+
+*  仓库里的游戏文件受 tools/shim.sha256 与
+   src/release_integrity_manifest.bin 双重校验；改动移植层后需重新生成
+   shim.sha256（见 README「项目结构」）。
+
+*  IPA 为未签名包，需自行用 LiveContainer 或重签工具签名后安装。
+
+*  本项目为个人移植分享，与 Optima Arch、Nintendo、LÖVE 开发团队均无隶属关系。
