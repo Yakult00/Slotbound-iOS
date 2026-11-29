@@ -212,9 +212,9 @@ local function sb_toast(t)
 end
 
 love.draw = function()
-    -- iOS 无物理鼠标：关掉游戏自绘光标（cursor.png），否则拖动手势会留下箭头残影
+    -- 手柄模式要显示虚拟光标：只在非 pad 模式下强制隐藏游戏自绘光标
     local ctl = rawget(_G, "Controller")
-    if ctl then ctl.hideCursor = true end
+    if ctl and ctl.mode ~= "pad" then ctl.hideCursor = true end
     if game_draw then game_draw() end
     local bx, by, bw, bh = button_rect()
     draw_box(bx, by, bw, bh, right_mode and "R" or "L",
