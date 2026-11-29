@@ -17,3 +17,5 @@ release.flag binary
 # 脚本和 workflow 固定 LF：CRLF 会让 bash 在 Windows 本地跑不起来
 *.sh text eol=lf
 *.yml text eol=lf
+# 许可证文本要在网页上可读，不按二进制处理
+licenses/*.txt !binary
