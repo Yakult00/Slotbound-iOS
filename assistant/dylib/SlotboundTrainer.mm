@@ -460,7 +460,7 @@ static void load_panel_state(void) {
 
 // ---- 后端补丁（面板下发，改后端逻辑不用动 game.love）----
 // 版本号变了就重写文件；后端检测到 mtime 变化会重载
-static NSString *const kPatchVersion = @"10";
+static NSString *const kPatchVersion = @"11";
 static NSString *const kPatchLua =
     @"local ctx = ...\n"
      "local M = ctx.M\n"
@@ -531,6 +531,42 @@ static NSString *const kPatchLua =
      "    wrote = true\n"
      "    love.filesystem.write('patch_ok.txt', 'v10 ' .. os.date('%H:%M:%S'))\n"
      "  end\n"
+     "end)\n"
+     "-- ==== 命运石白罩修复 ====\n"
+     "-- 根因：12 颗石的 shader 结尾 return vec4(<light>, 1.0)，alpha 写死 1.0。\n"
+     "-- 光柱/光斑是屏幕空间函数，石头不在场时值仍非零，于是整屏铺白。\n"
+     "-- 这些 shader 不走 love.graphics.newShader，而是 stone_slot_aura.shader\n"
+     "-- 用 upvalue 里的源码表编译后缓存进 shaders 表；所以直接替换缓存里的\n"
+     "-- Shader 对象：有 slotDist 的绑距离场，没有的压到 0.22。\n"
+     "-- stone_slot_aura 是延迟初始化的，用 tick 等到它就绪再打一次。\n"
+     "local stoneDone = false\n"
+     "M.add_tick(function()\n"
+     "  if stoneDone then return end\n"
+     "  local okE, E = pcall(require, 'src.ui.effects')\n"
+     "  if not okE or type(E) ~= 'table' then return end\n"
+     "  local A = E.stone_slot_aura\n"
+     "  if type(A) ~= 'table' or type(A.shader) ~= 'function' then return end\n"
+     "  local _, srcs = debug.getupvalue(A.shader, 1)\n"
+     "  local _, shaders = debug.getupvalue(A.shader, 2)\n"
+     "  if type(srcs) ~= 'table' or type(shaders) ~= 'table' then return end\n"
+     "  local hit = 0\n"
+     "  for name, entry in pairs(srcs) do\n"
+     "    local code = type(entry) == 'table' and entry.code or nil\n"
+     "    if type(code) == 'string' and code:find(', 1.0);', 1, true) then\n"
+     "      local p\n"
+     "      if code:find('slotDist', 1, true) then\n"
+     "        p = code:gsub('(return vec4%(.-), 1%.0%);', '%1, (1.0 - smoothstep(-16.0, 90.0, slotDist(sc))) * 0.85);', 1)\n"
+     "      else\n"
+     "        p = code:gsub('(return vec4%(.-), 1%.0%);', '%1, 0.22);', 1)\n"
+     "      end\n"
+     "      if p ~= code then\n"
+     "        local okS, sh = pcall(love.graphics.newShader, p)\n"
+     "        if okS and sh then shaders[name] = sh hit = hit + 1 end\n"
+     "      end\n"
+     "    end\n"
+     "  end\n"
+     "  stoneDone = true\n"
+     "  pcall(love.filesystem.append, 'stone_fix.log', 'patched=' .. hit .. '\\n')\n"
      "end)\n";
 
 static void sb_write_patch(void) {
@@ -959,6 +995,7 @@ static void read_catalog(void) {
 + (void)addCoreTapped:(UIButton *)b;
 + (void)addAllCoresTapped:(UIButton *)b;
 + (void)unlockAllStages:(UIButton *)b;
++ (void)stoneQuestDone:(UIButton *)b;
 + (void)symTapped:(UIButton *)b;
 + (void)absorbAction:(UIButton *)b;
 + (void)rankAction:(UIButton *)b;
@@ -1778,6 +1815,14 @@ static UIView *build_page_draw(CGFloat w) {
     [v addSubview:hint];
     y += 46;
 
+    y = addSectionTitle(v, x, y, cw, @"命运石");
+    UIButton *stoneBtn = makeButton(@"一键完成命运石任务", @selector(stoneQuestDone:));
+    stoneBtn.frame = CGRectMake(x, y, cw, 42);
+    stoneBtn.backgroundColor = accent();
+    [stoneBtn setTitleColor:inkOnGold() forState:UIControlStateNormal];
+    [v addSubview:stoneBtn];
+    y += 50;
+
     v.frame = CGRectMake(0, 0, w, y);
     return v;
 }
@@ -2346,6 +2391,24 @@ static SBExportDelegate *g_exportDelegate = nil;
     write_cheats();
     tap_haptic();
     show_toast(@"✓ 已解锁全部关卡（含无尽），重新进入游戏生效");
+}
+
++ (void)stoneQuestDone:(UIButton *)b {
+    g_runLua =
+        @"return (function() "
+         "local ui = rawget(_G, 'ui'); "
+         "if type(ui) ~= 'table' or type(ui._stoneQuests) ~= 'table' then return 'no quests' end; "
+         "local okSt, st = pcall(require, 'src.game.stone'); "
+         "if not okSt or type(st) ~= 'table' or type(st.getQuestDef) ~= 'function' then return 'no stone module' end; "
+         "local n = 0; "
+         "for key, qid in pairs(ui._stoneQuests) do "
+         "local okDef, def = pcall(st.getQuestDef, key, qid); "
+         "if okDef and type(def) == 'table' and type(def.target) == 'number' and def.target > 0 and not def.completed then "
+         "if pcall(function() def:setProgress(def.target) end) then n = n + 1 end end end; "
+         "return 'ok:' .. n end)()";
+    write_cheats();
+    tap_haptic();
+    show_toast(@"✓ 已一键完成命运石任务");
 }
 
 + (void)jungsuAdd:(UIButton *)b {
